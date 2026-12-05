@@ -397,8 +397,6 @@ void LayerHistory::partitionLayers(nsecs_t now) {
             switch (it->second.first->getWindowType()) {
             case gui::WindowInfo::Type::STATUS_BAR:
             case gui::WindowInfo::Type::TOAST:
-            case gui::WindowInfo::Type::INPUT_METHOD:
-            case gui::WindowInfo::Type::INPUT_METHOD_DIALOG:
             case gui::WindowInfo::Type::WALLPAPER:
             case gui::WindowInfo::Type::NAVIGATION_BAR:
                 info->setLayerVote({LayerVoteType::NoVote, Fps()});
