@@ -525,6 +525,8 @@ private:
             sensors_event_t const* buffer, const int count);
     bool canAccessSensor(const Sensor& sensor, const char* operation,
             const String16& opPackageName);
+    bool hasMotionSensorAccess(uid_t uid, const String16& opPackageName);
+    static bool isMotionSensorType(int sensorType);
     void addSensorIfAccessible(const String16& opPackageName, const Sensor& sensor,
             Vector<Sensor>& accessibleSensorList);
     static bool hasPermissionForSensor(const Sensor& sensor);
