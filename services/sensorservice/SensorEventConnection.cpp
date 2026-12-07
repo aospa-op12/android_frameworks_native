@@ -384,16 +384,12 @@ status_t SensorService::SensorEventConnection::sendEvents(
                                         buffer[i].meta_data.sensor == sensor_handle)));
         }
     } else {
-        if (hasSensorAccess()) {
-            scratch = const_cast<sensors_event_t *>(buffer);
-            count = numEvents;
-        } else {
-            sanitizedBuffer.reset(new sensors_event_t[numEvents]);
-            scratch = sanitizedBuffer.get();
-            for (size_t i = 0; i < numEvents; i++) {
-                if (buffer[i].type == SENSOR_TYPE_META_DATA) {
-                    scratch[count++] = buffer[i++];
-                }
+        sanitizedBuffer.reset(new sensors_event_t[numEvents]);
+        scratch = sanitizedBuffer.get();
+        for (size_t i = 0; i < numEvents; i++) {
+            if (buffer[i].type == SENSOR_TYPE_META_DATA ||
+                    (hasSensorAccess() && noteOpIfRequired(buffer[i]))) {
+                scratch[count++] = buffer[i];
             }
         }
     }
@@ -472,10 +468,11 @@ bool SensorService::SensorEventConnection::hasSensorAccess() {
 }
 
 bool SensorService::SensorEventConnection::noteOpIfRequired(const sensors_event_t& event) {
-    bool success = true;
+    bool success = !mService->isMotionSensorType(event.type) ||
+            mService->hasMotionSensorAccess(mUid, mOpPackageName);
     const auto iter = mHandleToAppOp.find(event.sensor);
     if (iter != mHandleToAppOp.end()) {
-        if (mTargetSdk == kTargetSdkUnknown) {
+        if (success && mTargetSdk == kTargetSdkUnknown) {
             // getTargetSdkVersion returns -1 if it fails so this operation should only be run once
             // per connection and then cached. Perform this here as opposed to in the constructor to
             // avoid log spam for NDK/VNDK clients that don't use sensors guarded with permissions
@@ -486,8 +483,10 @@ bool SensorService::SensorEventConnection::noteOpIfRequired(const sensors_event_
         // Special handling for step count/detect backwards compatibility: if the app's target SDK
         // is pre-Q, still permit delivering events to the app even if permission isn't granted
         // (since this permission was only introduced in Q)
-        if ((event.type == SENSOR_TYPE_STEP_COUNTER || event.type == SENSOR_TYPE_STEP_DETECTOR) &&
-            mTargetSdk > 0 && mTargetSdk <= __ANDROID_API_P__) {
+        if (!success) {
+            // Motion sensor access has already been denied above.
+        } else if ((event.type == SENSOR_TYPE_STEP_COUNTER || event.type == SENSOR_TYPE_STEP_DETECTOR) &&
+                   mTargetSdk > 0 && mTargetSdk <= __ANDROID_API_P__) {
             success = true;
         } else if (mUid == AID_SYSTEM) {
             // Allow access if it is requested from system.

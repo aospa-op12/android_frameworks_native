@@ -2498,6 +2498,14 @@ status_t SensorService::flushSensor(const sp<SensorEventConnection>& connection,
 
 bool SensorService::canAccessSensor(const Sensor& sensor, const char* operation,
         const String16& opPackageName) {
+    const uid_t callingUid = IPCThreadState::self()->getCallingUid();
+    if (isMotionSensorType(sensor.getType()) &&
+            !hasMotionSensorAccess(callingUid, opPackageName)) {
+        ALOGI("%s %s motion sensor (%s) while motion sensor access is disabled",
+                String8(opPackageName).c_str(), operation, sensor.getName().c_str());
+        return false;
+    }
+
     // Special case for Head Tracker sensor type: currently restricted to system usage only, unless
     // the restriction is specially lifted for testing
     if (sensor.getType() == SENSOR_TYPE_HEAD_TRACKER &&
@@ -2550,6 +2558,36 @@ bool SensorService::canAccessSensor(const Sensor& sensor, const char* operation,
     }
 
     return canAccess;
+}
+
+bool SensorService::hasMotionSensorAccess(uid_t uid, const String16& opPackageName) {
+    if (uid == AID_SYSTEM || uid == AID_ROOT) {
+        return true;
+    }
+    return sAppOpsManager.checkOp(AppOpsManager::OP_READ_MOTION_SENSORS, uid, opPackageName)
+            == AppOpsManager::MODE_ALLOWED;
+}
+
+bool SensorService::isMotionSensorType(int sensorType) {
+    switch (sensorType) {
+        case SENSOR_TYPE_ACCELEROMETER:
+        case SENSOR_TYPE_ACCELEROMETER_UNCALIBRATED:
+        case SENSOR_TYPE_GYROSCOPE:
+        case SENSOR_TYPE_GYROSCOPE_UNCALIBRATED:
+        case SENSOR_TYPE_GRAVITY:
+        case SENSOR_TYPE_LINEAR_ACCELERATION:
+        case SENSOR_TYPE_ROTATION_VECTOR:
+        case SENSOR_TYPE_GAME_ROTATION_VECTOR:
+        case SENSOR_TYPE_GEOMAGNETIC_ROTATION_VECTOR:
+        case SENSOR_TYPE_ORIENTATION:
+        case SENSOR_TYPE_ACCELEROMETER_LIMITED_AXES:
+        case SENSOR_TYPE_GYROSCOPE_LIMITED_AXES:
+        case SENSOR_TYPE_ACCELEROMETER_LIMITED_AXES_UNCALIBRATED:
+        case SENSOR_TYPE_GYROSCOPE_LIMITED_AXES_UNCALIBRATED:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool SensorService::hasPermissionForSensor(const Sensor& sensor) {

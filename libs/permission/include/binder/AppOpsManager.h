@@ -151,7 +151,8 @@ public:
         // 116 - 154 omitted due to lack of use in native
         OP_CONTROL_AUDIO = 154,
         OP_CONTROL_AUDIO_PARTIAL = 155,
-        _NUM_OP = 156,
+        OP_READ_MOTION_SENSORS = 179,
+        _NUM_OP = 180,
     };
 
     enum {
